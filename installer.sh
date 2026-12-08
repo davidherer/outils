@@ -15,6 +15,9 @@ set -euo pipefail
 OUTILS="$HOME/outils"
 PROJECTS="$HOME/projects"
 GITHUB=davidherer
+# Le détail des constructions, lu seulement quand une étape échoue.
+JOURNAL="${TMPDIR:-/tmp}/outils-installation.log"
+export NPM_CONFIG_UPDATE_NOTIFIER=false
 
 etape() { printf '\n\033[1m— %s\033[0m\n' "$1"; }
 stop() { printf '\n\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
@@ -97,19 +100,20 @@ NODE
 
   etape "terminaux"
   cd "$OUTILS/terminaux"
-  pnpm install --frozen-lockfile --silent
-  pnpm -s build >/dev/null
+  pnpm install --frozen-lockfile --silent >"$JOURNAL" 2>&1 || stop "L'installation de terminaux a échoué : voir $JOURNAL"
+  pnpm -s build >"$JOURNAL" 2>&1 || stop "La construction de terminaux a échoué : voir $JOURNAL"
   pnpm -s service install
 
   etape "miroir (la construction télécharge environ 1 Go, compter une dizaine de minutes la première fois)"
   cd "$OUTILS/miroir"
-  sh scripts/setup.sh >/dev/null
-  npm run -s build >/dev/null
+  sh scripts/setup.sh >"$JOURNAL" 2>&1 || stop "La préparation de miroir a échoué : voir $JOURNAL"
+  npm run -s build >"$JOURNAL" 2>&1 || stop "La construction de miroir a échoué : voir $JOURNAL"
   mkdir -p "$PROJECTS"
   if ! security find-generic-password -s miroir/proton-drive-session >/dev/null 2>&1; then
     echo "Connexion à Proton : une page s'ouvre dans le navigateur."
     echo "Si le Mac demande l'accès au trousseau, répondre « Toujours autoriser »."
-    release/miroir login
+    release/miroir login 2>/dev/null ||
+      stop "La connexion à Proton n'a pas abouti (elle expire après quelques minutes). Relancer : ~/outils/installer.sh"
   fi
   sh scripts/install-agent.sh
   echo "miroir recopie $PROJECTS vers Proton Drive, dans « Mes fichiers/projects »."

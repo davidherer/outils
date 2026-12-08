@@ -51,7 +51,8 @@ main() {
 
   etape "Node, pnpm, tmux, GitHub"
   for f in node pnpm tmux gh; do
-    brew list --formula "$f" >/dev/null 2>&1 || brew install "$f"
+    # Déjà là, par Homebrew ou autrement (nvm pour Node) : rien à installer.
+    command -v "$f" >/dev/null 2>&1 || brew install "$f"
   done
   echo "En place."
 

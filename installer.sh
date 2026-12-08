@@ -28,7 +28,7 @@ stop() { printf '\n\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
 depot() {
   local nom=$1 dossier=$2
   if [ -d "$dossier/.git" ]; then
-    git -C "$dossier" pull --ff-only --quiet || stop "$dossier a des changements locaux : la mise à jour s'arrête là."
+    git -C "$dossier" pull --ff-only --quiet || stop "La mise à jour de $dossier n'a pas pu se faire (une modification locale, ou pas de réseau) : elle s'arrête là."
   else
     gh repo clone "$nom" "$dossier" -- --quiet ||
       stop "Pas d'accès au dépôt $nom : accepter l'invitation reçue de GitHub, puis relancer."
@@ -100,6 +100,30 @@ main() {
 NODE
   echo "En place."
 
+  etape "Arborescence de $PROJECTS"
+  mkdir -p "$PROJECTS"
+  depot "$ORGANISATION/arborescence" "$OUTILS/arborescence"
+  # Les notes pour Claude, remplacées à chaque passage : elles disent comment ranger.
+  (cd "$OUTILS/arborescence/projects" && find . -name CLAUDE.md) | while read -r f; do
+    mkdir -p "$PROJECTS/$(dirname "$f")"
+    cp "$OUTILS/arborescence/projects/$f" "$PROJECTS/$f"
+  done
+  # Les dossiers, puis les dépôts : un dépôt déjà là n'est jamais touché.
+  grep -v -e '^#' -e '^[[:space:]]*$' "$OUTILS/arborescence/arborescence.txt" | while read -r sorte chemin source; do
+    case "$sorte" in
+      dossier) mkdir -p "$PROJECTS/$chemin" ;;
+      depot)
+        if [ -e "$PROJECTS/$chemin" ]; then
+          echo "Déjà là : $chemin"
+        elif gh repo view "$source" >/dev/null 2>&1; then
+          gh repo clone "$source" "$PROJECTS/$chemin" -- --quiet && echo "Récupéré : $chemin"
+        else
+          echo "Pas encore d'accès à $source : $chemin viendra à une prochaine mise à jour."
+        fi
+        ;;
+    esac
+  done
+
   etape "terminaux"
   cd "$OUTILS/terminaux"
   pnpm install --frozen-lockfile --silent >"$JOURNAL" 2>&1 || stop "L'installation de terminaux a échoué : voir $JOURNAL"
@@ -110,7 +134,6 @@ NODE
   cd "$OUTILS/miroir"
   sh scripts/setup.sh >"$JOURNAL" 2>&1 || stop "La préparation de miroir a échoué : voir $JOURNAL"
   npm run -s build >"$JOURNAL" 2>&1 || stop "La construction de miroir a échoué : voir $JOURNAL"
-  mkdir -p "$PROJECTS"
   if ! security find-generic-password -s miroir/proton-drive-session >/dev/null 2>&1; then
     echo "Connexion à Proton : une page s'ouvre dans le navigateur."
     echo "Si le Mac demande l'accès au trousseau, répondre « Toujours autoriser »."

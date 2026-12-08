@@ -16,7 +16,8 @@ Dans l'app Terminal, coller cette ligne puis Entrée :
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/davidherer/outils/main/installer.sh)"
 ```
 
-Le script installe ce qui manque et vous demande trois choses en chemin :
+Le script range aussi `~/projects` comme au studio (dossiers, notes pour Claude, dépôts
+auxquels vous avez accès). Il installe ce qui manque et vous demande trois choses en chemin :
 
 1. le mot de passe de votre session du Mac, pour Homebrew, s'il n'est pas déjà là ;
 2. de vous connecter à GitHub, avec un code à recopier dans la page qui s'ouvre ;
@@ -27,7 +28,8 @@ Le script installe ce qui manque et vous demande trois choses en chemin :
 avec le Mac.
 
 Avant de lancer le script, accepter les invitations GitHub aux dépôts
-`manille-studio/terminaux` et `manille-studio/miroir` : sans elles, il s'arrête et le dit.
+`manille-studio/terminaux`, `manille-studio/miroir` et `manille-studio/arborescence` :
+sans elles, il s'arrête et le dit.
 
 ## Mettre à jour
 

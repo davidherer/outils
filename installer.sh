@@ -1,0 +1,130 @@
+#!/bin/bash
+# Installe, ou met à jour, les outils du poste de Manille Studio sur un Mac :
+#
+#   terminaux   les terminaux dans le navigateur, sur http://127.0.0.1:3050
+#   miroir      la copie en continu de ~/projects vers Proton Drive
+#
+# Première fois, dans le Terminal :
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/davidherer/outils/main/installer.sh)"
+# Mise à jour, plus tard :
+#   ~/outils/installer.sh
+#
+# Le script se relance sans risque : ce qui est déjà en place est gardé.
+set -euo pipefail
+
+OUTILS="$HOME/outils"
+PROJECTS="$HOME/projects"
+GITHUB=davidherer
+
+etape() { printf '\n\033[1m— %s\033[0m\n' "$1"; }
+stop() { printf '\n\033[31m%s\033[0m\n' "$1" >&2; exit 1; }
+
+# Un dépôt : cloné s'il manque, mis à jour sinon.
+depot() {
+  local nom=$1 dossier=$2
+  if [ -d "$dossier/.git" ]; then
+    git -C "$dossier" pull --ff-only --quiet || stop "$dossier a des changements locaux : la mise à jour s'arrête là."
+  else
+    gh repo clone "$GITHUB/$nom" "$dossier" -- --quiet ||
+      stop "Pas d'accès au dépôt $GITHUB/$nom : accepter l'invitation reçue de GitHub, puis relancer."
+  fi
+}
+
+# Tout le déroulé est dans une fonction, lue en entier avant de commencer : la mise à
+# jour réécrit ce fichier pendant qu'il tourne.
+main() {
+  [ "$(uname)" = Darwin ] || stop "Ce script est fait pour un Mac."
+
+  etape "Outils de développement d'Apple"
+  if ! xcode-select -p >/dev/null 2>&1; then
+    xcode-select --install || true
+    stop "Une fenêtre d'installation s'est ouverte. Quand elle a fini, relancez la même commande."
+  fi
+  echo "En place."
+
+  etape "Homebrew"
+  if ! command -v brew >/dev/null 2>&1; then
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
+  fi
+  if ! command -v brew >/dev/null 2>&1; then
+    echo "Homebrew demande le mot de passe de la session du Mac."
+    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+    for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
+    # Pour les prochains terminaux.
+    grep -q "brew shellenv" "$HOME/.zprofile" 2>/dev/null || echo "eval \"\$($(command -v brew) shellenv)\"" >> "$HOME/.zprofile"
+  fi
+  echo "En place."
+
+  etape "Node, pnpm, tmux, GitHub"
+  for f in node pnpm tmux gh; do
+    brew list --formula "$f" >/dev/null 2>&1 || brew install "$f"
+  done
+  echo "En place."
+
+  etape "Connexion à GitHub"
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "Un code va s'afficher : le copier dans la page GitHub qui s'ouvre."
+    gh auth login --web --git-protocol https --hostname github.com
+  fi
+  gh auth setup-git
+  echo "Connecté."
+
+  etape "Récupération des outils dans $OUTILS"
+  depot outils "$OUTILS"
+  depot terminaux "$OUTILS/terminaux"
+  depot miroir "$OUTILS/miroir"
+  echo "À jour."
+
+  etape "Claude Code"
+  if ! command -v claude >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/claude" ]; then
+    curl -fsSL https://claude.ai/install.sh | bash
+  fi
+  # Le hook qui permet à terminaux de reprendre une conversation Claude, et des
+  # conversations gardées un an au lieu de 30 jours.
+  node - "$OUTILS/terminaux/scripts/claude-session.sh" <<'NODE'
+  const fs = require("fs");
+  const hook = process.argv[2];
+  const file = `${process.env.HOME}/.claude/settings.json`;
+  let s = {};
+  if (fs.existsSync(file)) {
+    try { s = JSON.parse(fs.readFileSync(file, "utf8")); }
+    catch { console.error(`${file} n'est pas lisible : le hook n'est pas posé.`); process.exit(0); }
+  }
+  s.hooks ??= {};
+  s.hooks.SessionStart ??= [];
+  const posed = JSON.stringify(s.hooks.SessionStart).includes("claude-session.sh");
+  if (!posed) s.hooks.SessionStart.push({ hooks: [{ type: "command", command: hook }] });
+  if (!(s.cleanupPeriodDays >= 365)) s.cleanupPeriodDays = 365;
+  fs.mkdirSync(`${process.env.HOME}/.claude`, { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(s, null, 2) + "\n");
+NODE
+  echo "En place."
+
+  etape "terminaux"
+  cd "$OUTILS/terminaux"
+  pnpm install --frozen-lockfile --silent
+  pnpm -s build >/dev/null
+  pnpm -s service install
+
+  etape "miroir (la construction télécharge environ 1 Go, compter une dizaine de minutes la première fois)"
+  cd "$OUTILS/miroir"
+  sh scripts/setup.sh >/dev/null
+  npm run -s build >/dev/null
+  mkdir -p "$PROJECTS"
+  if ! security find-generic-password -s miroir/proton-drive-session >/dev/null 2>&1; then
+    echo "Connexion à Proton : une page s'ouvre dans le navigateur."
+    echo "Si le Mac demande l'accès au trousseau, répondre « Toujours autoriser »."
+    release/miroir login
+  fi
+  sh scripts/install-agent.sh
+  echo "miroir recopie $PROJECTS vers Proton Drive, dans « Mes fichiers/projects »."
+
+  etape "C'est prêt"
+  echo "terminaux : http://127.0.0.1:3050 (à garder en favori)"
+  echo "Vos projets vont dans $PROJECTS : tout ce qui y est part dans Proton Drive."
+  echo "Pour mettre à jour plus tard : ~/outils/installer.sh"
+  open "http://127.0.0.1:3050"
+}
+
+main "$@"
+exit

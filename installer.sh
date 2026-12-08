@@ -112,7 +112,7 @@ NODE
   if ! security find-generic-password -s miroir/proton-drive-session >/dev/null 2>&1; then
     echo "Connexion à Proton : une page s'ouvre dans le navigateur."
     echo "Si le Mac demande l'accès au trousseau, répondre « Toujours autoriser »."
-    release/miroir login 2>/dev/null ||
+    release/miroir login ||
       stop "La connexion à Proton n'a pas abouti (elle expire après quelques minutes). Relancer : ~/outils/installer.sh"
   fi
   sh scripts/install-agent.sh

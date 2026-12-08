@@ -35,18 +35,12 @@ depot() {
 main() {
   [ "$(uname)" = Darwin ] || stop "Ce script est fait pour un Mac."
 
-  etape "Outils de développement d'Apple"
-  if ! xcode-select -p >/dev/null 2>&1; then
-    xcode-select --install || true
-    stop "Une fenêtre d'installation s'est ouverte. Quand elle a fini, relancez la même commande."
-  fi
-  echo "En place."
-
   etape "Homebrew"
   if ! command -v brew >/dev/null 2>&1; then
     for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
   fi
   if ! command -v brew >/dev/null 2>&1; then
+    # Son installeur pose aussi les outils de développement d'Apple (git compris).
     echo "Homebrew demande le mot de passe de la session du Mac."
     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
     for b in /opt/homebrew/bin/brew /usr/local/bin/brew; do [ -x "$b" ] && eval "$("$b" shellenv)"; done
@@ -122,6 +116,7 @@ NODE
   etape "C'est prêt"
   echo "terminaux : http://127.0.0.1:3050 (à garder en favori)"
   echo "Vos projets vont dans $PROJECTS : tout ce qui y est part dans Proton Drive."
+  echo "Claude Code : au premier lancement de « claude » dans un terminal, il demande de se connecter."
   echo "Pour mettre à jour plus tard : ~/outils/installer.sh"
   open "http://127.0.0.1:3050"
 }

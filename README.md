@@ -26,8 +26,8 @@ Le script installe ce qui manque et vous demande trois choses en chemin :
 À la fin, terminaux s'ouvre dans le navigateur. Les deux outils démarrent ensuite seuls
 avec le Mac.
 
-Avant de lancer le script, accepter les invitations GitHub aux dépôts `terminaux` et
-`miroir` : sans elles, il s'arrête et le dit.
+Avant de lancer le script, accepter les invitations GitHub aux dépôts
+`manille-studio/terminaux` et `manille-studio/miroir` : sans elles, il s'arrête et le dit.
 
 ## Mettre à jour
 

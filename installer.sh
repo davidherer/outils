@@ -14,7 +14,9 @@ set -euo pipefail
 
 OUTILS="$HOME/outils"
 PROJECTS="$HOME/projects"
-GITHUB=davidherer
+# Le script et sa notice sont publics ; les deux outils sont privés, dans l'organisation du studio.
+INSTALLATION=davidherer/outils
+ORGANISATION=manille-studio
 # Le détail des constructions, lu seulement quand une étape échoue.
 JOURNAL="${TMPDIR:-/tmp}/outils-installation.log"
 export NPM_CONFIG_UPDATE_NOTIFIER=false
@@ -28,8 +30,8 @@ depot() {
   if [ -d "$dossier/.git" ]; then
     git -C "$dossier" pull --ff-only --quiet || stop "$dossier a des changements locaux : la mise à jour s'arrête là."
   else
-    gh repo clone "$GITHUB/$nom" "$dossier" -- --quiet ||
-      stop "Pas d'accès au dépôt $GITHUB/$nom : accepter l'invitation reçue de GitHub, puis relancer."
+    gh repo clone "$nom" "$dossier" -- --quiet ||
+      stop "Pas d'accès au dépôt $nom : accepter l'invitation reçue de GitHub, puis relancer."
   fi
 }
 
@@ -68,9 +70,9 @@ main() {
   echo "Connecté."
 
   etape "Récupération des outils dans $OUTILS"
-  depot outils "$OUTILS"
-  depot terminaux "$OUTILS/terminaux"
-  depot miroir "$OUTILS/miroir"
+  depot "$INSTALLATION" "$OUTILS"
+  depot "$ORGANISATION/terminaux" "$OUTILS/terminaux"
+  depot "$ORGANISATION/miroir" "$OUTILS/miroir"
   echo "À jour."
 
   etape "Claude Code"
